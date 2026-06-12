@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>iTEP Diagnostic Center - Lic. Iliana Ayala</title>
+    <!-- Tailwind CSS para diseño fluido con paleta Celeste Cielo -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#f0f9ff',   /* Celeste cielo ultra claro */
+                            100: '#e0f2fe',
+                            200: '#bae6fd',
+                            300: '#7dd3fc',
+                            400: '#38bdf8',
+                            500: '#0ea5e9',   /* Celeste cielo brillante */
+                            600: '#0284c7',   /* Celeste cielo medio */
+                            700: '#0369a1',
+                            800: '#075985',
+                            900: '#0c4a6e',   /* Celeste cielo profundo */
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Google Fonts - Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght=300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <!-- FontAwesome para iconos limpios -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .print-mode #main-content, .print-mode #sidebar { display: none !important; }
+        .print-mode #itep-report-modal { display: block !important; position: absolute; left: 0; top: 0; width: 100%; }
+    </style>
+</head>
+<body class="bg-brand-50 text-slate-800 min-h-screen">
+
+    <!-- URL DE GOOGLE APPS SCRIPT DE PRODUCCIÓN VINCULADA -->
+    <script>
+        const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbye6BX0c976dDYJQXoydrz3t8IPNbR9OmOLo_0y3Vljk5cRbNF5zvAhw0PLW40--Ahr/exec";
+    </script>
+
+    <div class="flex flex-col md:flex-row h-screen overflow-hidden" id="main-layout">
+        <!-- SIDEBAR -->
+        <div id="sidebar" class="w-full md:w-80 bg-slate-900 text-white flex flex-col border-r border-slate-800">
+            <div class="p-6 border-b border-slate-800 flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-brand-500 flex items-center justify-center shadow-lg shadow-brand-500/30">
+                    <i class="fa-solid fa-graduation-cap text-lg text-white"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-sm tracking-wide text-white uppercase">iTEP Diagnostic</h1>
+                    <p class="text-xs text-slate-400">Teacher Hub v2.0</p>
+                </div>
+            </div>
+            
+            <div class="p-4 flex-1 overflow-y-auto space-y-4">
+                <div class="bg-slate-800/50 rounded-xl p-4 border border-slate-700/50">
+                    <p class="text-xs font-semibold uppercase text-slate-400 mb-2">Docente Encargado</p>
+                    <p class="text-sm font-bold text-brand-300"><i class="fa-solid fa-user-tie mr-2"></i>Lic. Iliana Ayala</p>
+                </div>
+
+                <div class="space-y-1">
+                    <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block px-2 mb-2">Filtros de Búsqueda</label>
+                    <div class="relative">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3 top-3.5 text-slate-500 text-xs"></i>
+                        <input type="text" id="search-input" oninput="handleSearch(this.value)" placeholder="Buscar estudiante o email..." class="w-full bg-slate-800/80 border border-slate-700 rounded-xl pl-9 pr-4 py-2.5 text-sm focus:outline-none focus:border-brand-500 transition-colors placeholder:text-slate-500 text-white">
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-4 border-t border-slate-800 bg-slate-950/40 space-y-2">
+                <button onclick="clearAllSubmissions()" class="w-full bg-slate-800 hover:bg-rose-950/40 hover:text-rose-400 border border-slate-700 hover:border-rose-900/60 rounded-xl py-2.5 text-xs font-medium transition-all flex items-center justify-center gap-2 text-slate-300">
+                    <i class="fa-solid fa-trash-can"></i> Limpiar Registros Locales
+                </button>
+            </div>
+        </div>
+
+        <!-- MAIN CONTENT AREA -->
+        <div id="main-content" class="flex-1 flex flex-col overflow-hidden bg-slate-50">
+            <!-- TOPBAR -->
+            <header class="bg-white border-b border-slate-200 h-20 px-8 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-4">
+                    <h2 class="text-xl font-bold text-slate-900 tracking-tight">Panel de Control de Diagnósticos</h2>
+                    <span id="counter-badge" class="bg-brand-100 text-brand-700 text-xs font-bold px-3 py-1 rounded-full border border-brand-200">0 Alumnos</span>
+                </div>
+                <div class="flex items-center gap-3">
+                    <span class="flex h-2 w-2 relative">
+                      <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                      <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                    </span>
+                    <p class="text-xs font-medium text-emerald-600 bg-emerald-50 px-3 py-1.5 rounded-lg border border-emerald-100">Sincronización con Cloud Activa</p>
+                </div>
+            </header>
+
+            <!-- SUBMISSIONS DATA TABLE / GRID -->
+            <main class="flex-1 overflow-y-auto p-8">
+                <div id="empty-state" class="hidden bg-white border border-dashed border-slate-300 rounded-2xl p-16 text-center max-w-xl mx-auto mt-12 shadow-sm">
+                    <div class="w-16 h-16 bg-brand-50 text-brand-500 rounded-2xl flex items-center justify-center mx-auto mb-4 border border-brand-100 shadow-inner">
+                        <i class="fa-solid fa-folder-open text-2xl"></i>
+                    </div>
+                    <h3 class="text-lg font-bold text-slate-900 mb-1">No hay diagnósticos registrados</h3>
+                    <p class="text-slate-500 text-sm mb-6">Los resultados que envíen los estudiantes aparecerán listados en este panel de forma automática.</p>
+                </div>
+
+                <div id="submissions-grid" class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                    <!-- Cards se renderizan dinámicamente -->
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- DETAILED REPORT MODAL -->
+    <div id="itep-report-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 overflow-y-auto p-4 md:p-8 flex items-center justify-center">
+        <div class="bg-white w-full max-w-4xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-auto flex flex-col max-h-[90vh]">
+            <!-- Header Modal -->
+            <div class="bg-slate-900 text-white p-6 shrink-0 flex items-center justify-between no-print">
+                <div class="flex items-center gap-3">
+                    <i class="fa-solid fa-file-invoice text-brand-400 text-xl"></i>
+                    <h3 class="font-bold text-lg text-white">Informe Técnico de Diagnóstico iTEP</h3>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="triggerReportPrint()" class="bg-brand-600 hover:bg-brand-500 px-4 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 text-white shadow-md shadow-brand-600/20">
+                        <i class="fa-solid fa-print"></i> Imprimir / Guardar PDF
+                    </button>
+                    <button onclick="closeReportModal()" class="text-slate-400 hover:text-white p-2 text-sm transition-colors">
+                        <i class="fa-solid fa-xmark text-lg"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Contenido del Reporte -->
+            <div id="report-modal-body" class="p-8 overflow-y-auto flex-1 space-y-8 bg-white text-slate-900">
+                <!-- Encabezado Corporativo de Impresión -->
+                <div class="border-b-2 border-brand-500 pb-6 flex justify-between items-start">
+                    <div>
+                        <h2 class="text-2xl font-black text-slate-900 tracking-tight uppercase">iTEP Diagnostic Report</h2>
+                        <p class="text-xs text-slate-500 mt-1">Evaluación de Competencias y Brechas Lingüísticas</p>
+                        <p class="text-sm font-bold text-brand-600 mt-3"><i class="fa-solid fa-user-tie mr-1"></i> Evaluador: Lic. Iliana Ayala</p>
+                    </div>
+                    <div class="text-right">
+                        <div class="bg-slate-100 px-4 py-2 rounded-xl border border-slate-200 inline-block">
+                            <p class="text-[10px] uppercase font-bold text-slate-500 tracking-wider">Fecha de Emisión</p>
+                            <p id="report-date" class="text-sm font-bold text-slate-800">--/--/----</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Datos del Estudiante -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 p-5 rounded-xl border border-slate-200/60">
+                    <div>
+                        <p class="text-xs font-bold text-slate-400 uppercase tracking-wide">Estudiante Evaluado</p>
+                        <p id="report-student-name" class="text-base font-bold text-slate-900 mt-0.5">---</p>
+                    </div>
+                    <div>
+                        <p class="text-xs font-bold text-slate-400 uppercase tracking-wide">Correo Electrónico</p>
+                        <p id="report-student-email" class="text-base font-bold text-brand-600 mt-0.5">---</p>
+                    </div>
+                </div>
+
+                <!-- Gráficos de Barra / Puntajes -->
+                <div>
+                    <h4 class="text-xs font-bold uppercase text-slate-400 tracking-wider mb-4"><i class="fa-solid fa-chart-bar mr-2 text-brand-500"></i>Desempeño por Destreza Evaluada</h4>
+                    <div id="report-scores-bars" class="space-y-4">
+                        <!-- Generados dinámicamente -->
+                    </div>
+                </div>
+
+                <!-- Sección de Brechas (Gaps) Detectadas -->
+                <div>
+                    <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4 no-print">
+                        <h4 class="text-xs font-bold uppercase text-slate-400 tracking-wider"><i class="fa-solid fa-triangle-exclamation mr-2 text-amber-500"></i>Análisis de Competencias y Brechas Detectadas</h4>
+                        <div class="flex gap-1 bg-slate-100 p-1 rounded-lg text-xs">
+                            <button onclick="filterReportGaps('all')" class="gap-filter-btn px-2.5 py-1 rounded-md font-medium transition-all bg-white text-slate-800 shadow-sm" id="btn-gap-all">Todas</button>
+                            <button onclick="filterReportGaps('gap')" class="gap-filter-btn px-2.5 py-1 rounded-md font-medium transition-all text-slate-600 hover:text-slate-900" id="btn-gap-gap">Brechas</button>
+                            <button onclick="filterReportGaps('mastered')" class="gap-filter-btn px-2.5 py-1 rounded-md font-medium transition-all text-slate-600 hover:text-slate-900" id="btn-gap-mastered">Logradas</button>
+                        </div>
+                    </div>
+                    <div id="report-gaps-container" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <!-- Lista de brechas -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- CLEAR CONFIRM MODAL -->
+    <div id="clear-confirm-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl p-6 max-w-sm w-full shadow-xl border border-slate-200 text-center">
+            <div class="w-12 h-12 bg-rose-50 text-rose-500 rounded-full flex items-center justify-center mx-auto mb-4">
+                <i class="fa-solid fa-circle-exclamation text-xl"></i>
+            </div>
+            <h3 class="font-bold text-slate-900 text-lg mb-2">¿Eliminar todos los registros?</h3>
+            <p class="text-slate-500 text-sm mb-6">Esta acción borrará los registros visualizados localmente en este navegador. Los datos guardados en la nube de Google Sheets se mantendrán seguros.</p>
+            <div class="flex gap-3">
+                <button onclick="closeClearModal()" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-2.5 rounded-xl text-sm transition-colors">Cancelar</button>
+                <button onclick="executeClearAllSubmissions()" class="flex-1 bg-rose-600 hover:bg-rose-500 text-white font-semibold py-2.5 rounded-xl text-sm transition-all shadow-md shadow-rose-600/20">Sí, limpiar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- NOTIFICATION TOAST -->
+    <div id="toast-container" class="fixed bottom-6 right-6 z-50 space-y-3 pointer-events-none"></div>
+
+    <!-- CORE LOGIC APPLICATION SCRIPT -->
+    <script>
+        // Estado global de la aplicación
+        let state = {
+            submissions: [],
+            currentFilteredGaps: 'all',
+            activeReportId: null
+        };
+
+        // Carga inicial al montar el documento
+        window.addEventListener('DOMContentLoaded', () => {
+            loadSubmissions();
+            if (state.submissions.length === 0) {
+                seedMockData();
+            } else {
+                renderSubmissionList();
+            }
+        });
+
+        function loadSubmissions() {
+            const localData = localStorage.getItem('itep_submissions');
+            state.submissions = localData ? JSON.parse(localData) : [];
+        }
+
+        function saveSubmissionsLocally() {
+            localStorage.setItem('itep_submissions', JSON.stringify(state.submissions));
+        }
+
+        // Función centralizada para enviar a Google Sheets en tiempo real
+        function enviarResultadosAlServidor(payloadResultados) {
+            showToast("Sincronizando diagnóstico con Google Sheets...", "info");
+
+            fetch(WEB_APP_URL, {
+                method: "POST",
+                mode: "no-cors", 
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(payloadResultados)
+            })
+            .then(() => {
+                showToast("¡Registro respaldado en Google Sheets con éxito!", "success");
+            })
+            .catch(error => {
+                console.error("Error en sincronización externa:", error);
+                showToast("Fallo de red en la nube. Guardado únicamente en local.", "error");
+            });
+        }
+
+        function seedMockData() {
+            const mock = [
+                {
+                    id: "SUB-202606-001",
+                    studentName: "Carlos Eduardo Mendoza",
+                    studentEmail: "carlos.mendoza@email.com",
+                    timestamp: new Date().toLocaleString(),
+                    scores: { grammar: 68, reading: 75, listening: 40 },
+                    writingStatus: "Completado",
+                    speakingStatus: "Grabado",
+                    gaps: [
+                        { skill: "Grammar", topic: "Conditionals (Type 3)", status: "gap", details: "Muestra confusión al estructurar cláusulas hipotéticas en el pasado con 'would have + past participle'." },
+                        { skill: "Grammar", topic: "Passive Voice", status: "mastered", details: "Usa correctamente la voz pasiva en tiempos simples y continuos de manera fluida." },
+                        { skill: "Reading", topic: "Scanning for Details", status: "mastered", details: "Localiza de forma veloz información específica dentro de textos largos académicos." },
+                        { skill: "Listening", topic: "Inference & Tone", status: "gap", details: "Falla en identificar la actitud o intenciones implícitas del hablante en audios de conferencias complejas." },
+                        { skill: "Speaking", topic: "Fluency & Coherence", status: "gap", details: "Presenta pausas prolongadas al intentar estructurar argumentos complejos abstractos." }
+                    ]
+                }
+            ];
+            state.submissions = mock;
+            saveSubmissionsLocally();
+            renderSubmissionList();
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `flex items-center gap-3 px-4 py-3 rounded-xl shadow-xl text-xs font-semibold tracking-wide border transition-all duration-300 transform translate-y-4 opacity-0 pointer-events-auto min-w-[280px] bg-white text-slate-900 border-slate-200`;
+            
+            let icon = '<i class="fa-solid fa-circle-check text-emerald-500 text-sm"></i>';
+            if (type === 'error') icon = '<i class="fa-solid fa-circle-xmark text-rose-500 text-sm"></i>';
+            if (type === 'info') icon = '<i class="fa-solid fa-circle-info text-brand-500 text-sm"></i>';
+
+            toast.innerHTML = `${icon} <span class="flex-1">${message}</span>`;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.classList.remove('translate-y-4', 'opacity-0');
+            }, 50);
+
+            setTimeout(() => {
+                toast.classList.add('translate-y-4', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 4000);
+        }
+
+        function renderSubmissionList(dataToRender = state.submissions) {
+            const grid = document.getElementById('submissions-grid');
+            const emptyState = document.getElementById('empty-state');
+            document.getElementById('counter-badge').textContent = `${dataToRender.length} Alumno${dataToRender.length === 1 ? '' : 's'}`;
+
+            if (dataToRender.length === 0) {
+                grid.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+            emptyState.classList.add('hidden');
+            grid.innerHTML = '';
+
+            dataToRender.forEach(sub => {
+                const card = document.createElement('div');
+                card.className = "bg-white border border-slate-200 rounded-2xl p-6 shadow-sm hover:shadow-md transition-all flex flex-col justify-between";
+                card.innerHTML = `
+                    <div>
+                        <div class="flex items-start justify-between mb-4">
+                            <div>
+                                <span class="text-[10px] font-bold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md uppercase tracking-wider">${sub.id}</span>
+                                <h4 class="font-bold text-slate-900 text-base mt-1.5">${sub.studentName}</h4>
+                                <p class="text-xs text-brand-600 font-medium">${sub.studentEmail}</p>
+                            </div>
+                            <p class="text-[10px] font-medium text-slate-400 text-right">${sub.timestamp}</p>
+                        </div>
+
+                        <div class="grid grid-cols-3 gap-2 bg-slate-50 p-3 rounded-xl border border-slate-100 mb-4 text-center">
+                            <div>
+                                <p class="text-[9px] font-bold text-slate-400 uppercase tracking-wide">Grammar</p>
+                                <p class="text-sm font-black ${sub.scores.grammar < 60 ? 'text-rose-500' : 'text-emerald-600'}">${sub.scores.grammar}%</p>
+                            </div>
+                            <div>
+                                <p class="text-[9px] font-bold text-slate-400 uppercase tracking-wide">Reading</p>
+                                <p class="text-sm font-black ${sub.scores.reading < 60 ? 'text-rose-500' : 'text-emerald-600'}">${sub.scores.reading}%</p>
+                            </div>
+                            <div>
+                                <p class="text-[9px] font-bold text-slate-400 uppercase tracking-wide">Listening</p>
+                                <p class="text-sm font-black ${sub.scores.listening < 60 ? 'text-rose-500' : 'text-emerald-600'}">${sub.scores.listening}%</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="pt-4 border-t border-slate-100 flex items-center justify-between">
+                        <div class="flex gap-2">
+                            <span class="text-[10px] font-bold bg-emerald-50 text-emerald-700 px-2 py-1 rounded border border-emerald-100"><i class="fa-solid fa-pen-nib mr-1"></i>W: ${sub.writingStatus}</span>
+                            <span class="text-[10px] font-bold bg-indigo-50 text-indigo-700 px-2 py-1 rounded border border-indigo-100"><i class="fa-solid fa-microphone mr-1"></i>S: ${sub.speakingStatus}</span>
+                        </div>
+                        <button onclick="openDetailedReport('${sub.id}')" class="bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs px-4 py-2 rounded-xl transition-all flex items-center gap-1.5 shadow-sm shadow-slate-900/10">
+                            Ver Informe <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                        </button>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        // Función global para registrar de forma unificada en local + la nube
+        function registrarNuevoDiagnostico(nuevoRegistro) {
+            state.submissions.unshift(nuevoRegistro);
+            saveSubmissionsLocally();
+            renderSubmissionList();
+            enviarResultadosAlServidor(nuevoRegistro);
+        }
+
+        function handleSearch(term) {
+            const cleanTerm = term.toLowerCase().trim();
+            if (!cleanTerm) {
+                renderSubmissionList();
+                return;
+            }
+            const filtered = state.submissions.filter(sub => 
+                sub.studentName.toLowerCase().includes(cleanTerm) || 
+                sub.studentEmail.toLowerCase().includes(cleanTerm)
+            );
+            renderSubmissionList(filtered);
+        }
+
+        function openDetailedReport(id) {
+            const sub = state.submissions.find(item => item.id === id);
+            if (!sub) return;
+            
+            state.activeReportId = id;
+            
+            document.getElementById('report-date').textContent = sub.timestamp.split(',')[0];
+            document.getElementById('report-student-name').textContent = sub.studentName;
+            document.getElementById('report-student-email').textContent = sub.studentEmail;
+
+            const barsContainer = document.getElementById('report-scores-bars');
+            barsContainer.innerHTML = '';
+            
+            const skills = [
+                { name: 'Grammar & Structure', val: sub.scores.grammar, icon: 'fa-cube' },
+                { name: 'Reading Comprehension', val: sub.scores.reading, icon: 'fa-book-open' },
+                { name: 'Auditory Listening', val: sub.scores.listening, icon: 'fa-headset' }
+            ];
+
+            skills.forEach(sk => {
+                const colorClass = sk.val < 50 ? 'bg-rose-500' : (sk.val < 75 ? 'bg-amber-500' : 'bg-emerald-500');
+                const barRow = document.createElement('div');
+                barRow.innerHTML = `
+                    <div class="flex justify-between text-xs font-semibold text-slate-700 mb-1">
+                        <span class="flex items-center gap-1.5"><i class="fa-solid ${sk.icon} text-slate-400 text-[10px]"></i> ${sk.name}</span>
+                        <span class="font-bold">${sk.val}%</span>
+                    </div>
+                    <div class="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden border border-slate-200/40">
+                        <div class="${colorClass} h-full rounded-full transition-all duration-500" style="width: ${sk.val}%"></div>
+                    </div>
+                `;
+                barsContainer.appendChild(barRow);
+            });
+
+            filterReportGaps(state.currentFilteredGaps);
+            document.getElementById('itep-report-modal').classList.remove('hidden');
+        }
+
+        function filterReportGaps(filterType) {
+            state.currentFilteredGaps = filterType;
+            const sub = state.submissions.find(item => item.id === state.activeReportId);
+            if (!sub) return;
+
+            document.querySelectorAll('.gap-filter-btn').forEach(btn => {
+                btn.className = "gap-filter-btn px-2.5 py-1 rounded-md font-medium transition-all text-slate-600 hover:text-slate-900";
+            });
+            document.getElementById(`btn-gap-${filterType}`).className = "gap-filter-btn px-2.5 py-1 rounded-md font-medium transition-all bg-white text-slate-800 shadow-sm font-bold border border-slate-200/60";
+
+            const gapContainer = document.getElementById('report-gaps-container');
+            gapContainer.innerHTML = '';
+
+            const filteredGaps = sub.gaps.filter(g => filterType === 'all' || g.status === filterType);
+
+            if (filteredGaps.length === 0) {
+                gapContainer.innerHTML = `<p class="col-span-2 text-center py-6 text-xs text-slate-400 italic font-medium">No se registran elementos en esta categoría.</p>`;
+                return;
+            }
+
+            filteredGaps.forEach(g => {
+                const isGap = g.status === 'gap';
+                const badgeColor = isGap ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200';
+                const statusText = isGap ? 'Brecha Detectada' : 'Dominado';
+                const cardIcon = isGap ? 'fa-circle-xmark text-rose-400' : 'fa-circle-check text-emerald-400';
+
+                const gapCard = document.createElement('div');
+                gapCard.className = `p-4 rounded-xl border bg-white shadow-sm flex flex-col justify-between ${isGap ? 'border-rose-100' : 'border-emerald-100'}`;
+                gapCard.innerHTML = `
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-2">
+                            <div>
+                                <span class="text-[9px] font-extrabold uppercase text-slate-400 tracking-wide">${g.skill}</span>
+                                <h5 class="font-bold text-slate-900 text-sm mt-0.5">${g.topic}</h5>
+                            </div>
+                            <i class="fa-solid ${cardIcon} text-sm shrink-0 mt-0.5"></i>
+                        </div>
+                        <p class="text-xs text-slate-600 leading-relaxed">${g.details}</p>
+                    </div>
+                    <div class="mt-3 pt-2.5 border-t border-slate-100 flex justify-end">
+                        <span class="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md border ${badgeColor}">${statusText}</span>
+                    </div>
+                `;
+                gapContainer.appendChild(gapCard);
+            });
+        }
+
+        function closeReportModal() {
+            document.getElementById('itep-report-modal').classList.add('hidden');
+        }
+
+        function triggerReportPrint() {
+            document.body.classList.add('print-mode');
+            setTimeout(() => {
+                window.print();
+                document.body.classList.remove('print-mode');
+            }, 150);
+        }
+
+        function clearAllSubmissions() {
+            document.getElementById('clear-confirm-modal').classList.remove('hidden');
+        }
+
+        function closeClearModal() {
+            document.getElementById('clear-confirm-modal').classList.add('hidden');
+        }
+
+        function executeClearAllSubmissions() {
+            state.submissions = [];
+            localStorage.setItem('itep_submissions', JSON.stringify([]));
+            closeClearModal();
+            renderSubmissionList();
+            showToast("Registros del panel local vaciados correctamente.", "success");
+        }
+    </script>
+</body>
+</html>
